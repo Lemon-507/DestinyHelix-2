@@ -459,7 +459,12 @@ void Actor::removePower(const QString &id)
 
 }
 
-
+void Actor::clearCombatPowers()
+{
+    m_stats.powers.clear();
+    m_stats.strength = 0;
+    m_stats.dexterity = 0;
+}
 
 int Actor::getPowerValue(const QString &id) const
 

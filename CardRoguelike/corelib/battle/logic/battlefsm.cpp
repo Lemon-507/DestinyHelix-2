@@ -536,6 +536,11 @@ void BattleFSM::endCombat(bool playerWon)
 
     // ShrinkDamagePower is combat-scoped; remove immediately on victory or defeat.
     clearShrinkPower();
+    if (m_player != nullptr) {
+        // Combat buffs (strength, dexterity, vulnerable, weak, frail, ...) do not
+        // carry into the next fight. Relic ids are not powers and are kept.
+        m_player->clearCombatPowers();
+    }
 
     EventBus::instance().triggerCombatEnded(playerWon);
     emit combatEnded(playerWon);

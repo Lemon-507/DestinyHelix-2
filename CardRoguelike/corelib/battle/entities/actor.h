@@ -51,6 +51,8 @@ public:
     void heal(int amount);
     void addPower(std::unique_ptr<Power> power);
     void removePower(const QString &id);
+    /// Drops combat-scoped powers and the strength/dexterity stats. Relics stay.
+    void clearCombatPowers();
 
     int getPowerValue(const QString &id) const;
     int getPowerDuration(const QString &id) const;

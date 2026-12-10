@@ -221,10 +221,29 @@ private slots:
         const int secondCombatStrength = gameManager.player()->strength();
         qWarning("S-03 probe actual: second combat strength=%d (expected 1)", secondCombatStrength);
 
-        QEXPECT_FAIL("", "S-03 suspected: vajra strength stacks across combats (second combat strength == 2)",
-                     Continue);
         QCOMPARE(secondCombatStrength, 1);
 
+        gameManager.finishCombat(true);
+    }
+
+    // Same combat-power reset as vajra, for dexterity (smooth_stone).
+    void smoothStone_dexterityDoesNotAccumulateAcrossCombats()
+    {
+        GameManager gameManager;
+        gameManager.startNewGame(QStringLiteral("ironclad"), 99);
+        gameManager.addRelic(QStringLiteral("smooth_stone"));
+        QVERIFY(gameManager.player()->hasRelic(QStringLiteral("smooth_stone")));
+
+        CombatEntry entry;
+        QVERIFY(findCombatNode(gameManager, false, &entry));
+        QVERIFY(enterCombatNode(gameManager, entry));
+        gameManager.startCombat();
+        QCOMPARE(gameManager.player()->dexterity(), 1);
+        gameManager.finishCombat(true);
+
+        QVERIFY(enterCombatNode(gameManager, entry));
+        gameManager.startCombat();
+        QCOMPARE(gameManager.player()->dexterity(), 1);
         gameManager.finishCombat(true);
     }
 
