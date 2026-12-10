@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QJsonObject>
+#include <QtCore/QString>
 #include <QtWidgets/QMainWindow>
 
 class BattleView;
@@ -34,6 +36,15 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
+
+    // QA probe integration (app/qa/qa_probe.*). Every method is a no-op unless a
+    // probe has been enabled with --qa-dir, so the normal game path is untouched.
+    GameManager *qaGameManager() const;
+    QString qaPageName() const;
+    QJsonObject qaBuildState() const;
+    QJsonObject qaBuildUi() const;
+    void qaFlush();
+    void qaAfterNewGame();
 
 public slots:
     void showMainMenu();
@@ -143,4 +154,9 @@ private:
 
     CardSelectionContext m_cardSelectionContext = CardSelectionContext::None;
     int m_cardSelectionReturnPage = 0;
+
+    // QA-only: suppress the page-change snapshot while the New Game GM
+    // preconditions are still being applied (prevents a menu->map snapshot from
+    // being observed before --qa-deck/--qa-grant/--qa-potion/--qa-hp land).
+    bool m_qaSuppressPageFlush = false;
 };

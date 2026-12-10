@@ -1,6 +1,8 @@
 #include "event_viewmodel.h"
 
-#include "battle/entities/card.h"
+#include "battle/entities/player.h"
+#include "game_manager.h"
+#include "qa/qa_probe.h"
 #include "viewmodels/map_viewmodel.h"
 
 EventViewModel::EventViewModel(MapViewModel *mapViewModel, QObject *parent)
@@ -17,6 +19,7 @@ void EventViewModel::setEvent(const EventData &eventData)
     m_pendingOptionIndex = -1;
     emit eventDataChanged();
     emit optionSelectedChanged();
+    QaProbe::instance().onEventTrigger(m_eventData);
 }
 
 const EventData &EventViewModel::eventData() const
@@ -132,7 +135,28 @@ void EventViewModel::finishOption(int optionIndex, int selectedDeckIndex)
         return;
     }
 
+    GameManager *gameManager = m_mapViewModel->gameManager();
+    Player *player = gameManager != nullptr ? gameManager->player() : nullptr;
+    const QStringList relicsBefore = player != nullptr ? player->relicIds() : QStringList();
+
     m_mapViewModel->executeEventOption(m_eventData, optionIndex, selectedDeckIndex);
+
+    if (player != nullptr) {
+        const QStringList relicsAfter = player->relicIds();
+        QStringList newRelics;
+        for (const QString &relicId : relicsAfter) {
+            if (!relicsBefore.contains(relicId)) {
+                newRelics.append(relicId);
+            }
+        }
+        if (!newRelics.isEmpty() || optionIndex >= 0) {
+            const QVector<EffectDef> effects =
+                optionIndex >= 0 && optionIndex < m_eventData.options.size()
+                    ? m_eventData.options.at(optionIndex).effects
+                    : QVector<EffectDef>();
+            QaProbe::instance().onEventChoice(optionIndex, describeEffects(effects), newRelics);
+        }
+    }
 
     m_selectedOptionIndex = optionIndex;
     m_optionSelected = true;

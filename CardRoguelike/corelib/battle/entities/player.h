@@ -36,6 +36,7 @@ public:
 
     void markPenNibDoubleDamage();
     bool consumePenNibDoubleDamage();
+    bool penNibDoubleReady() const;
 
     int potionCount(const QString &potionId) const;
     void addPotion(const QString &potionId, int count = 1);

@@ -15,6 +15,7 @@ class EventView : public QWidget
 
 public:
     explicit EventView(EventViewModel *viewModel, QWidget *parent = nullptr);
+    friend class MainWindow;
 
 signals:
     void exitClicked();

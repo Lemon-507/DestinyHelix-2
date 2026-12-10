@@ -1,9 +1,59 @@
 #include "reward_viewmodel.h"
 
+#include "battle/entities/player.h"
 #include "game_manager.h"
+#include "qa/qa_probe.h"
 #include "utils/item_tooltips.h"
 
 namespace {
+
+QString rewardKindId(RewardOfferKind kind)
+{
+    switch (kind) {
+    case RewardOfferKind::Gold:
+        return QStringLiteral("gold");
+    case RewardOfferKind::Potion:
+        return QStringLiteral("potion");
+    case RewardOfferKind::Card:
+        return QStringLiteral("card");
+    case RewardOfferKind::Relic:
+        return QStringLiteral("relic");
+    }
+    return QStringLiteral("gold");
+}
+
+QString rewardTypeId(RewardViewModel::RewardType type)
+{
+    switch (type) {
+    case RewardViewModel::RewardType::Gold:
+        return QStringLiteral("gold");
+    case RewardViewModel::RewardType::Potion:
+        return QStringLiteral("potion");
+    case RewardViewModel::RewardType::Card:
+        return QStringLiteral("card");
+    case RewardViewModel::RewardType::Relic:
+        return QStringLiteral("relic");
+    }
+    return QStringLiteral("gold");
+}
+
+QJsonArray rewardOffersJson(const QVector<RewardViewModel::RewardOffer> &offers)
+{
+    QJsonArray array;
+    for (int i = 0; i < offers.size(); ++i) {
+        const RewardViewModel::RewardOffer &offer = offers.at(i);
+        QJsonObject entry;
+        entry.insert(QStringLiteral("index"), i);
+        entry.insert(QStringLiteral("kind"), rewardTypeId(offer.type));
+        entry.insert(QStringLiteral("name"), offer.buttonText);
+        entry.insert(QStringLiteral("itemId"), offer.itemId);
+        entry.insert(QStringLiteral("goldAmount"), offer.goldAmount);
+        entry.insert(QStringLiteral("granted"), offer.granted);
+        entry.insert(QStringLiteral("claimed"), offer.claimed);
+        array.append(entry);
+    }
+    return array;
+}
 
 RewardViewModel::RewardType toRewardType(RewardOfferKind kind)
 {
@@ -45,6 +95,7 @@ RewardViewModel::RewardViewModel(GameManager *gameManager, QObject *parent)
         m_gameManager->rollRewards();
     }
     refreshFromGameManager();
+    QaProbe::instance().onRewardRoll(rewardOffersJson(m_offers));
 }
 
 const QVector<RewardViewModel::RewardOffer> &RewardViewModel::offers() const
@@ -89,8 +140,28 @@ bool RewardViewModel::claimReward(RewardType type)
             break;
         }
     }
-    if (offerIndex < 0 || !m_gameManager->claimReward(offerIndex)) {
+    if (offerIndex < 0) {
         return false;
+    }
+
+    const RewardOfferData claimedOffer = offers.at(offerIndex);
+    if (!m_gameManager->claimReward(offerIndex)) {
+        return false;
+    }
+
+    QaProbe &probe = QaProbe::instance();
+    if (probe.active()) {
+        const Player *player = m_gameManager->player();
+        QJsonObject payload;
+        payload.insert(QStringLiteral("index"), offerIndex);
+        payload.insert(QStringLiteral("kind"), rewardKindId(claimedOffer.kind));
+        payload.insert(QStringLiteral("itemId"), claimedOffer.itemId);
+        payload.insert(QStringLiteral("goldAmount"), claimedOffer.goldAmount);
+        payload.insert(QStringLiteral("goldAfter"), player != nullptr ? player->gold() : 0);
+        probe.onRewardClaim(payload);
+        if (claimedOffer.kind == RewardOfferKind::Relic && !claimedOffer.itemId.isEmpty()) {
+            probe.onRelicAdded(claimedOffer.itemId, QStringLiteral("reward"));
+        }
     }
 
     refreshFromGameManager();

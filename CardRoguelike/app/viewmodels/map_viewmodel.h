@@ -44,7 +44,7 @@ public:
 
     GameManager *gameManager() const;
 
-    Q_INVOKABLE void startNewGame();
+    Q_INVOKABLE void startNewGame(int mapSeed = -1);
     Q_INVOKABLE void selectStartNode(int x, int y);
     Q_INVOKABLE void movePlayer(int x, int y);
     Q_INVOKABLE void restAtCampfire();

@@ -268,6 +268,7 @@ void MapManager::applyShrinkDamageOnEnter(Actor &player, NodeType effectiveType)
         return;
     }
 
+    EventBus::instance().setQaDamageSrc(QStringLiteral("shrink"));
     if (auto *ownedPlayer = qobject_cast<Player *>(&player)) {
         if (ownedPlayer->hasRelic(QStringLiteral("fate"))) {
             const int newHp = qMax(1, ownedPlayer->currentHp() - damage);
@@ -281,6 +282,7 @@ void MapManager::applyShrinkDamageOnEnter(Actor &player, NodeType effectiveType)
     } else {
         player.takeDamage(damage);
     }
+    EventBus::instance().clearQaHints();
 
     if (player.currentHp() <= 0) {
         m_playerDead = true;

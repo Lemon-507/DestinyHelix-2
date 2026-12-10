@@ -146,6 +146,11 @@ bool Player::consumePenNibDoubleDamage()
     return true;
 }
 
+bool Player::penNibDoubleReady() const
+{
+    return m_penNibDoubleNext;
+}
+
 int Player::potionCount(const QString &potionId) const
 {
     return m_potionCounts.value(potionId, 0);

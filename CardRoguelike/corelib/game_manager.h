@@ -29,6 +29,7 @@ public:
     ~GameManager() override;
 
     void startNewGame(const QString &characterId, int mapSeed = -1);
+    QString characterId() const;
     void placePlayerAtStart(int x, int y);
     void movePlayer(int x, int y);
 
@@ -108,6 +109,7 @@ private:
     ShopStock m_shopStock;
     QVector<RewardOfferData> m_rewardOffers;
     bool m_shopDeletedThisVisit = false;
+    QString m_characterId;
     int m_mapSeed = 0;
     int m_normalNodesCleared = 0;
     int m_shopDeletionCount = 0;

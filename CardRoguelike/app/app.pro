@@ -23,6 +23,7 @@ CONFIG(debug, debug|release) {
 RESOURCES += app.qrc
 
 HEADERS += \
+    qa/qa_probe.h \
     views/main_window.h \
     views/map_view.h \
     views/map_cell_item.h \
@@ -50,6 +51,8 @@ HEADERS += \
 
 SOURCES += \
     main.cpp \
+    qa/qa_probe.cpp \
+    qa/qa_snapshot.cpp \
     views/main_window.cpp \
     views/map_view.cpp \
     views/map_cell_item.cpp \

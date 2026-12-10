@@ -59,6 +59,7 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
 
     switch (relic.trigger) {
     case RelicTrigger::OnPickup:
+        EventBus::instance().triggerRelicTriggered(relic.id, QStringLiteral("on_pickup"));
         applyRelicEffects(relic, owner, owner);
         break;
 
@@ -70,6 +71,8 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
         // Persistent: fire once at the start of every combat (do not one-shot/re-arm).
         m_connections.append(connect(&EventBus::instance(), &EventBus::battleStarted, this,
                                      [this, relic, owner]() {
+                                         EventBus::instance().triggerRelicTriggered(
+                                             relic.id, QStringLiteral("on_battle_start"));
                                          applyRelicEffects(relic, owner, owner);
                                      }));
         break;
@@ -77,6 +80,8 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
     case RelicTrigger::OnTurnStart:
         m_connections.append(connect(&EventBus::instance(), &EventBus::playerTurnStarted, this,
                                      [this, relic, owner]() {
+                                         EventBus::instance().triggerRelicTriggered(
+                                             relic.id, QStringLiteral("on_turn_start"));
                                          applyRelicEffects(relic, owner, owner);
                                      }));
         break;
@@ -86,6 +91,8 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
         m_connections.append(connect(&EventBus::instance(), &EventBus::combatEnded, this,
                                      [this, relic, owner](bool playerWon) {
                                          if (playerWon) {
+                                             EventBus::instance().triggerRelicTriggered(
+                                                 relic.id, QStringLiteral("on_combat_end"));
                                              applyRelicEffects(relic, owner, owner);
                                          }
                                      }));
@@ -94,6 +101,8 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
     case RelicTrigger::OnPotionUse:
         m_connections.append(connect(&EventBus::instance(), &EventBus::potionUsed, this,
                                      [this, relic, owner]() {
+                                         EventBus::instance().triggerRelicTriggered(
+                                             relic.id, QStringLiteral("on_potion_use"));
                                          applyRelicEffects(relic, owner, owner);
                                      }));
         break;
@@ -105,11 +114,15 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
                                          if (relic.id == QStringLiteral("pen_nib")) {
                                              ++m_penNibAttackCount;
                                              if (m_penNibAttackCount % 10 == 0) {
+                                                 EventBus::instance().triggerRelicTriggered(
+                                                     relic.id, QStringLiteral("on_attack_played"));
                                                  if (auto *player = qobject_cast<Player *>(owner)) {
                                                      player->markPenNibDoubleDamage();
                                                  }
                                              }
                                          } else {
+                                             EventBus::instance().triggerRelicTriggered(
+                                                 relic.id, QStringLiteral("on_attack_played"));
                                              applyRelicEffects(relic, owner, owner);
                                          }
                                      }));
@@ -125,6 +138,8 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
                                       return;
                                   }
 
+                                  EventBus::instance().triggerRelicTriggered(
+                                      relic.id, QStringLiteral("on_fatal_damage"));
                                   applyRelicEffects(relic, owner, owner);
                                   consumeRelic(relic.id, owner);
                               });
@@ -140,6 +155,8 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
                                              return;
                                          }
 
+                                         EventBus::instance().triggerRelicTriggered(
+                                             relic.id, QStringLiteral("on_damage_received"));
                                          applyRelicEffects(relic, owner, source);
                                      }));
         break;
@@ -160,9 +177,19 @@ QStringList RelicManager::registeredRelicIds() const
     return m_registeredIds.values();
 }
 
+int RelicManager::penNibAttackCount() const
+{
+    return m_penNibAttackCount;
+}
+
 void RelicManager::applyRelicEffects(const RelicData &relic, Actor *caster, Actor *target)
 {
+    const QString sourceHint = QStringLiteral("relic:%1").arg(relic.id);
+    EventBus::instance().setQaDamageSrc(sourceHint);
+    EventBus::instance().setQaHealSrc(sourceHint);
+    EventBus::instance().setQaPowerSrc(sourceHint);
     EffectResolver::instance().execute(relic.effects, caster, target, m_battleEnemies, m_battleFsm);
+    EventBus::instance().clearQaHints();
 }
 
 void RelicManager::consumeRelic(const QString &relicId, Actor *owner)
@@ -177,4 +204,6 @@ void RelicManager::consumeRelic(const QString &relicId, Actor *owner)
     if (auto *player = qobject_cast<Player *>(owner)) {
         player->removeRelicId(relicId);
     }
+
+    EventBus::instance().triggerRelicRemoved(relicId);
 }

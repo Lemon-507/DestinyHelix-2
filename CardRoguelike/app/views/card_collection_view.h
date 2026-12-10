@@ -14,6 +14,7 @@ class CardCollectionView : public QWidget
 
 public:
     explicit CardCollectionView(CardCollectionViewModel *viewModel, QWidget *parent = nullptr);
+    friend class MainWindow;
 
     void startSelectionMode(const QString &actionType);
     void clearSelectionMode();

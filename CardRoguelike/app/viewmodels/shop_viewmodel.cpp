@@ -2,11 +2,50 @@
 
 #include "battle/entities/player.h"
 #include "game_manager.h"
+#include "qa/qa_probe.h"
 #include "utils/item_tooltips.h"
 
 namespace {
 
 constexpr int kMaxPotionBelt = 3;
+
+QString shopKindId(ShopOfferKind kind)
+{
+    switch (kind) {
+    case ShopOfferKind::Card:
+        return QStringLiteral("card");
+    case ShopOfferKind::Relic:
+        return QStringLiteral("relic");
+    case ShopOfferKind::Potion:
+        return QStringLiteral("potion");
+    }
+    return QStringLiteral("card");
+}
+
+QJsonArray shopOffersJson(const QVector<ShopViewModel::ShopSlot> &cards,
+                          const QVector<ShopViewModel::ShopSlot> &relics,
+                          const QVector<ShopViewModel::ShopSlot> &potions)
+{
+    QJsonArray array;
+    const auto append = [&array](const QVector<ShopViewModel::ShopSlot> &slotList,
+                                 const QString &kind) {
+        for (int i = 0; i < slotList.size(); ++i) {
+            const ShopViewModel::ShopSlot &slot = slotList.at(i);
+            QJsonObject entry;
+            entry.insert(QStringLiteral("kind"), kind);
+            entry.insert(QStringLiteral("index"), i);
+            entry.insert(QStringLiteral("itemId"), slot.itemId);
+            entry.insert(QStringLiteral("name"), slot.displayName);
+            entry.insert(QStringLiteral("price"), slot.price);
+            entry.insert(QStringLiteral("sold"), slot.sold);
+            array.append(entry);
+        }
+    };
+    append(cards, QStringLiteral("card"));
+    append(relics, QStringLiteral("relic"));
+    append(potions, QStringLiteral("potion"));
+    return array;
+}
 
 ShopViewModel::ItemType toItemType(ShopOfferKind kind)
 {
@@ -44,6 +83,7 @@ ShopViewModel::ShopViewModel(GameManager *gameManager, QObject *parent)
         m_gameManager->rollShopStock();
     }
     refreshFromGameManager();
+    QaProbe::instance().onShopRoll(shopOffersJson(m_cardSlots, m_relicSlots, m_potionSlots));
 }
 
 int ShopViewModel::gold() const
@@ -129,12 +169,46 @@ bool ShopViewModel::applyPurchase(ShopOfferKind kind, int index)
         return false;
     }
 
+    QString itemId;
+    int price = 0;
+    const QVector<ShopSlot> *slotList = nullptr;
+    switch (kind) {
+    case ShopOfferKind::Card:
+        slotList = &m_cardSlots;
+        break;
+    case ShopOfferKind::Relic:
+        slotList = &m_relicSlots;
+        break;
+    case ShopOfferKind::Potion:
+        slotList = &m_potionSlots;
+        break;
+    }
+    if (slotList != nullptr && index >= 0 && index < slotList->size()) {
+        itemId = slotList->at(index).itemId;
+        price = slotList->at(index).price;
+    }
+
     const TransactionResult result = m_gameManager->purchaseShopOffer(kind, index);
     if (!result.ok) {
         if (!result.reason.isEmpty()) {
             emit purchaseDenied(result.reason);
         }
         return false;
+    }
+
+    QaProbe &probe = QaProbe::instance();
+    if (probe.active()) {
+        const Player *player = m_gameManager->player();
+        QJsonObject payload;
+        payload.insert(QStringLiteral("kind"), shopKindId(kind));
+        payload.insert(QStringLiteral("index"), index);
+        payload.insert(QStringLiteral("itemId"), itemId);
+        payload.insert(QStringLiteral("price"), price);
+        payload.insert(QStringLiteral("goldAfter"), player != nullptr ? player->gold() : 0);
+        probe.onShopPurchase(payload);
+        if (kind == ShopOfferKind::Relic && !itemId.isEmpty()) {
+            probe.onRelicAdded(itemId, QStringLiteral("shop"));
+        }
     }
 
     refreshFromGameManager();

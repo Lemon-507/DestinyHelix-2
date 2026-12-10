@@ -172,6 +172,10 @@ void Actor::takeDamage(int damage, Actor *source)
 
 
 
+    const int hpBefore = m_stats.hp;
+
+    const int blockBefore = m_stats.block;
+
     const int modifiedDamage = calculateIncomingDamage(damage, source);
 
 
@@ -192,7 +196,20 @@ void Actor::takeDamage(int damage, Actor *source)
 
         emit hpChanged(m_stats.hp);
 
+    }
 
+
+
+    if (modifiedDamage > 0) {
+
+        EventBus::instance().triggerDamageResolved(this, source, modifiedDamage, hpBefore, m_stats.hp,
+                                                   blockBefore, m_stats.block, false);
+
+    }
+
+
+
+    if (remainingDamage > 0) {
 
         notifyPowersDamageReceived(remainingDamage, source);
 
@@ -240,9 +257,24 @@ void Actor::takeDirectDamage(int damage)
 
 
 
+    const int hpBefore = m_stats.hp;
+
+    const int blockBefore = m_stats.block;
+
     m_stats.hp = qBound(0, m_stats.hp - damage, m_stats.maxHp);
 
     emit hpChanged(m_stats.hp);
+
+
+
+    const int actualDamage = hpBefore - m_stats.hp;
+
+    if (actualDamage > 0) {
+
+        EventBus::instance().triggerDamageResolved(this, nullptr, actualDamage, hpBefore, m_stats.hp,
+                                                   blockBefore, m_stats.block, true);
+
+    }
 
 
 
@@ -304,9 +336,21 @@ void Actor::heal(int amount)
 
 
 
+    const int hpBefore = m_stats.hp;
+
     m_stats.hp = qBound(0, m_stats.hp + amount, m_stats.maxHp);
 
     emit hpChanged(m_stats.hp);
+
+
+
+    const int healed = m_stats.hp - hpBefore;
+
+    if (healed > 0) {
+
+        EventBus::instance().triggerHealResolved(this, healed, hpBefore, m_stats.hp);
+
+    }
 
 }
 
@@ -328,6 +372,14 @@ void Actor::addPower(std::unique_ptr<Power> power)
 
 
 
+    const QString appliedPowerId = power->powerId();
+
+    const int appliedValue = power->value();
+
+    const int appliedDuration = power->duration();
+
+
+
     const BuffDefinition *definition = PowerFactory::instance().definition(power->powerId());
 
     if (definition != nullptr) {
@@ -339,6 +391,10 @@ void Actor::addPower(std::unique_ptr<Power> power)
                 if (existing && existing->powerId() == power->powerId()) {
 
                     existing->addDuration(power->duration());
+
+                    EventBus::instance().triggerPowerApplied(this, appliedPowerId, existing->value(),
+                                                             power->duration(), existing->duration(),
+                                                             true);
 
                     return;
 
@@ -353,6 +409,10 @@ void Actor::addPower(std::unique_ptr<Power> power)
                 if (existing && existing->powerId() == power->powerId()) {
 
                     existing->addValue(power->value());
+
+                    EventBus::instance().triggerPowerApplied(this, appliedPowerId, existing->value(),
+                                                             power->value(), existing->duration(),
+                                                             true);
 
                     return;
 
@@ -370,6 +430,9 @@ void Actor::addPower(std::unique_ptr<Power> power)
     if (m_stats.powers.back()) {
         m_stats.powers.back()->onOwnerBound();
     }
+
+    EventBus::instance().triggerPowerApplied(this, appliedPowerId, appliedValue, appliedValue,
+                                             appliedDuration, false);
 }
 
 
@@ -672,6 +735,44 @@ void Actor::removeExpiredPowers()
             [](const std::unique_ptr<Power> &power) { return power && power->isExpired(); }),
 
         m_stats.powers.end());
+
+}
+
+void Actor::setCurrentHp(int value)
+
+{
+
+    const int clamped = qBound(0, value, m_stats.maxHp);
+
+    if (clamped == m_stats.hp) {
+
+        return;
+
+    }
+
+    m_stats.hp = clamped;
+
+    emit hpChanged(m_stats.hp);
+
+}
+
+QVector<QPair<QString, int>> Actor::buffEntries() const
+
+{
+
+    QVector<QPair<QString, int>> entries;
+
+    for (const auto &power : m_stats.powers) {
+
+        if (power && !power->isExpired()) {
+
+            entries.append(qMakePair(power->powerId(), power->value()));
+
+        }
+
+    }
+
+    return entries;
 
 }
 

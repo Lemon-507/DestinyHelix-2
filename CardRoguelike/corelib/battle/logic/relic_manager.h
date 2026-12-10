@@ -22,6 +22,7 @@ public:
     void registerRelic(const RelicData &relic, Actor *owner, BattleFSM *fsm = nullptr);
     bool isRegistered(const QString &relicId) const;
     QStringList registeredRelicIds() const;
+    int penNibAttackCount() const;
 
     void setBattleContext(BattleFSM *fsm, const QVector<Actor *> &enemies);
     void clearBattleContext();

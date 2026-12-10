@@ -12,6 +12,7 @@ class CampfireView : public QWidget
 
 public:
     explicit CampfireView(CampfireViewModel *viewModel, QWidget *parent = nullptr);
+    friend class MainWindow;
 
 signals:
     void restClicked();

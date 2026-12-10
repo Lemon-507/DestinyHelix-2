@@ -1,0 +1,5 @@
+﻿cwd=F:\Qt\Qt Program\DestinyHelix-2\CardRoguelike\app
+makefile=True
+Makefile
+Makefile.Debug
+Makefile.Release

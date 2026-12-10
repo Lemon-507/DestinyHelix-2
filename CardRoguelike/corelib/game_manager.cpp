@@ -50,6 +50,7 @@ void GameManager::startNewGame(const QString &characterId, int mapSeed)
 
     CharacterFactory::initialize();
     m_player.reset(CharacterFactory::createCharacter(characterId));
+    m_characterId = characterId;
     m_mapSeed = mapSeed;
     m_normalNodesCleared = 0;
     m_shopDeletionCount = 0;
@@ -62,6 +63,11 @@ void GameManager::startNewGame(const QString &characterId, int mapSeed)
 
     m_relicManager->clear();
     registerPlayerRelics();
+}
+
+QString GameManager::characterId() const
+{
+    return m_characterId;
 }
 
 void GameManager::addRelic(const QString &relicId)
@@ -144,7 +150,9 @@ void GameManager::campfireHeal()
         return;
     }
 
+    EventBus::instance().setQaHealSrc(QStringLiteral("campfire"));
     m_player->heal((m_player->maxHp() * 30) / 100);
+    EventBus::instance().clearQaHints();
 }
 
 void GameManager::campfireUpgradeCard(int deckIndex)
@@ -169,10 +177,13 @@ void GameManager::executeEventOption(const EventData &eventData, int optionIndex
     }
 
     const EventOption &option = eventData.options.at(optionIndex);
+    EventBus::instance().setQaDamageSrc(QStringLiteral("event"));
+    EventBus::instance().setQaHealSrc(QStringLiteral("event"));
     const bool survived =
         m_eventManager.executeOption(option, m_player.get(), &m_mapManager, selectedDeckIndex);
     m_eventManager.markEventCompleted(eventData.id);
     syncPlayerRelics();
+    EventBus::instance().clearQaHints();
 
     emit stepsChanged(m_mapManager.totalSteps());
     emit shrinkChanged(m_mapManager.currentShrinkCount());
@@ -734,7 +745,9 @@ PlayResult GameManager::usePotion(const QString &potionId, int enemyIndex)
         return PlayResult::failure(QStringLiteral("No living enemy"));
     }
 
+    EventBus::instance().setQaHealSrc(QStringLiteral("other"));
     PotionDatabase::instance().usePotion(potion, m_player.get(), target, allEnemies, m_battleFsm.get());
+    EventBus::instance().clearQaHints();
     m_player->setPotionCount(potionId, m_player->potionCount(potionId) - 1);
     EventBus::instance().triggerPotionUsed();
     return PlayResult::success();

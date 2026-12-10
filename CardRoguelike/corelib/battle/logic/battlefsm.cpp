@@ -51,6 +51,16 @@ int BattleFSM::cardDamageBonus(const QString &cardId) const
     return m_cardDamageBonus.value(cardId, 0);
 }
 
+int BattleFSM::turnNumber() const
+{
+    return m_turnNumber;
+}
+
+int BattleFSM::shrinkCount() const
+{
+    return m_shrinkCount;
+}
+
 BattleState BattleFSM::battleState() const
 {
     return m_state;

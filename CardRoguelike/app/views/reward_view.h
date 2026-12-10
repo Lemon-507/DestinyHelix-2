@@ -14,6 +14,7 @@ class RewardView : public QWidget
 
 public:
     explicit RewardView(RewardViewModel *viewModel, QWidget *parent = nullptr);
+    friend class MainWindow;
 
 signals:
     void backToMapClicked();

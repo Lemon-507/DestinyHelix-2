@@ -15,6 +15,7 @@
 #include "game_manager.h"
 #include "map/map_manager.h"
 #include "potions/potion_database.h"
+#include "qa/qa_probe.h"
 #include "systems/event_bus.h"
 #include "utils/buff_catalog.h"
 
@@ -447,6 +448,8 @@ void BattleViewModel::usePotion(const QString &potionId, int enemyIndex)
     const PlayResult result = m_gameManager->usePotion(potionId, enemyIndex);
     if (!result.ok) {
         qWarning() << "BattleViewModel: usePotion failed:" << result.reason;
+    } else {
+        QaProbe::instance().onPotionUse(potionId, QStringLiteral("battle"), enemyIndex);
     }
     refreshState();
 }
@@ -487,9 +490,21 @@ void BattleViewModel::playCard(const QString &cardId, int enemyIndex, int handIn
         }
     }
 
+    QString playedCardId = cardId;
+    int playedCost = 0;
+    if (battleFsm() != nullptr && indexToPlay >= 0 && indexToPlay < battleFsm()->hand().size()) {
+        const Card &played = battleFsm()->hand().at(indexToPlay);
+        playedCardId = played.id();
+        playedCost = played.cost();
+    }
+
     const PlayResult result = m_gameManager->playCard(indexToPlay, enemyIndex);
     if (!result.ok) {
         qWarning() << "BattleViewModel: playCard failed:" << result.reason;
+    } else {
+        const int energyAfter = battleFsm() != nullptr ? battleFsm()->currentEnergy() : 0;
+        QaProbe::instance().onCardPlay(playedCardId, indexToPlay, enemyIndex, playedCost,
+                                       energyAfter);
     }
     refreshState();
 }

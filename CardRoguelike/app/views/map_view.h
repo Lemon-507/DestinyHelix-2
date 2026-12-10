@@ -10,6 +10,7 @@ class MapView : public QWidget
 
 public:
     explicit MapView(MapViewModel *viewModel, QWidget *parent = nullptr);
+    friend class MainWindow;
 
 public slots:
     void updateFromViewModel();

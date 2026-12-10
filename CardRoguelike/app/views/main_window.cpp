@@ -39,6 +39,8 @@
 #include "widgets/relic_bar_widget.h"
 #include "utils/art_assets.h"
 
+#include "qa/qa_probe.h"
+
 namespace {
 
 enum PageIndex {
@@ -211,6 +213,17 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_mapViewModel, &MapViewModel::playerStatsChanged, this, &MainWindow::refreshPlayerPanel);
 
     showMainMenu();
+
+    QaProbe &probe = QaProbe::instance();
+    probe.attach(this);
+    connect(&probe, &QaProbe::tick, this, &MainWindow::qaFlush);
+    connect(m_stack, &QStackedWidget::currentChanged, this, [this](int) {
+        QaProbe &probe = QaProbe::instance();
+        probe.onPageChanged(qaPageName());
+        if (!m_qaSuppressPageFlush) {
+            qaFlush();
+        }
+    });
 }
 
 MainWindow::~MainWindow() = default;
@@ -677,12 +690,23 @@ void MainWindow::showSettlement(bool victory, int steps, int gold, int hp)
                                    .arg(hp));
     m_stack->setCurrentIndex(SettlementPage);
     updateRelicBarVisibility();
+    QaProbe::instance().onSettlement(victory, steps, gold, hp);
 }
 
 void MainWindow::onNewGameClicked()
 {
     if (m_mapViewModel != nullptr) {
-        m_mapViewModel->startNewGame();
+        const bool qaActive = QaProbe::instance().active();
+        const int seed = QaProbe::instance().config().seed;
+        m_qaSuppressPageFlush = qaActive;
+        m_mapViewModel->startNewGame(seed);
+        if (qaActive) {
+            qaAfterNewGame();
+            m_qaSuppressPageFlush = false;
+            qaFlush();
+        } else {
+            m_qaSuppressPageFlush = false;
+        }
     }
 }
 
@@ -816,10 +840,18 @@ void MainWindow::onCampfireTriggered()
 
 void MainWindow::onCampfireRest()
 {
+    const int hpBefore = m_gameManager != nullptr && m_gameManager->player() != nullptr
+                             ? m_gameManager->player()->currentHp()
+                             : 0;
     if (m_mapViewModel != nullptr) {
         m_mapViewModel->restAtCampfire();
         m_mapViewModel->refreshFromGameManager();
     }
+    const int hpAfter = m_gameManager != nullptr && m_gameManager->player() != nullptr
+                            ? m_gameManager->player()->currentHp()
+                            : 0;
+    QaProbe::instance().onCampfireAction(QStringLiteral("heal"), qMax(0, hpAfter - hpBefore),
+                                         QString());
     teardownCampfire();
     showMap();
     refreshPlayerPanel();
@@ -1050,6 +1082,14 @@ void MainWindow::onCardSelected(const QString &cardId, int deckIndex)
         if (m_mapViewModel != nullptr) {
             m_mapViewModel->upgradeAtCampfire(deckIndex);
             m_mapViewModel->refreshFromGameManager();
+        }
+        {
+            QString upgradedCardId;
+            if (m_gameManager != nullptr && m_gameManager->player() != nullptr
+                && deckIndex >= 0 && deckIndex < m_gameManager->player()->deck().size()) {
+                upgradedCardId = m_gameManager->player()->deck().at(deckIndex).id();
+            }
+            QaProbe::instance().onCampfireAction(QStringLiteral("upgrade"), 0, upgradedCardId);
         }
         teardownCardCollection();
         teardownCampfire();

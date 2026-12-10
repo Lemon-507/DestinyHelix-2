@@ -31,6 +31,7 @@ class BattleView : public QWidget
 
 public:
     explicit BattleView(BattleViewModel *viewModel, QWidget *parent = nullptr);
+    friend class MainWindow;
 
     void requestPotionUse(const QString &potionId, int statusBarSlotIndex,
                           const QPoint &startCenterInBattleCoords);

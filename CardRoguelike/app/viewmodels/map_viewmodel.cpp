@@ -8,10 +8,32 @@
 #include "game_manager.h"
 #include "map/map_manager.h"
 #include "map/node_type.h"
+#include "qa/qa_probe.h"
 
 namespace {
 
 constexpr int kGridSize = 11;
+
+QString qaNodeTypeName(NodeType type)
+{
+    switch (type) {
+    case NodeType::Boss:
+        return QStringLiteral("boss");
+    case NodeType::Shop:
+        return QStringLiteral("shop");
+    case NodeType::Campfire:
+        return QStringLiteral("campfire");
+    case NodeType::Elite:
+        return QStringLiteral("elite");
+    case NodeType::NormalEnemy:
+        return QStringLiteral("normal");
+    case NodeType::Event:
+        return QStringLiteral("event");
+    case NodeType::Empty:
+        return QStringLiteral("empty");
+    }
+    return QStringLiteral("empty");
+}
 
 QString textAbbreviation(const QString &name, const QString &fallbackId, int maxLen = 2)
 {
@@ -233,13 +255,13 @@ GameManager *MapViewModel::gameManager() const
     return m_gameManager;
 }
 
-void MapViewModel::startNewGame()
+void MapViewModel::startNewGame(int mapSeed)
 {
     if (m_gameManager == nullptr) {
         return;
     }
 
-    m_gameManager->startNewGame(QStringLiteral("ironclad"));
+    m_gameManager->startNewGame(QStringLiteral("ironclad"), mapSeed);
     m_gameStarted = true;
     emitAllChanged();
     emit playerStatsChanged();
@@ -253,9 +275,23 @@ void MapViewModel::selectStartNode(int x, int y)
         return;
     }
 
+    QaProbe &probe = QaProbe::instance();
+    const bool qaActive = probe.active();
+    MapManager *mapManager = m_gameManager->mapManager();
+    const int stepsBefore = qaActive && mapManager != nullptr ? mapManager->totalSteps() : 0;
+    const int shrinkBefore =
+        qaActive && mapManager != nullptr ? mapManager->currentShrinkCount() : 0;
+
     m_gameManager->placePlayerAtStart(x, y);
     emitPositionChanged();
     emit playerPlaced();
+
+    if (qaActive && mapManager != nullptr) {
+        const NodeType type =
+            mapManager->isExplored(x, y) ? NodeType::Empty : mapManager->nodeType(x, y);
+        probe.onMapMove(-1, -1, x, y, qaNodeTypeName(type), stepsBefore, mapManager->totalSteps(),
+                        shrinkBefore, mapManager->currentShrinkCount());
+    }
 }
 
 void MapViewModel::movePlayer(int x, int y)
@@ -264,9 +300,31 @@ void MapViewModel::movePlayer(int x, int y)
         return;
     }
 
+    QaProbe &probe = QaProbe::instance();
+    const bool qaActive = probe.active();
+    MapManager *mapManager = m_gameManager->mapManager();
+    int fromX = -1;
+    int fromY = -1;
+    int stepsBefore = 0;
+    int shrinkBefore = 0;
+    if (qaActive && mapManager != nullptr) {
+        fromX = mapManager->playerX();
+        fromY = mapManager->playerY();
+        stepsBefore = mapManager->totalSteps();
+        shrinkBefore = mapManager->currentShrinkCount();
+    }
+
     m_gameManager->movePlayer(x, y);
     emitPositionChanged();
     emit gridDataChanged();
+
+    if (qaActive && mapManager != nullptr) {
+        const NodeType type =
+            mapManager->isExplored(x, y) ? NodeType::Empty : mapManager->nodeType(x, y);
+        probe.onMapMove(fromX, fromY, x, y, qaNodeTypeName(type), stepsBefore,
+                        mapManager->totalSteps(), shrinkBefore,
+                        mapManager->currentShrinkCount());
+    }
 }
 
 void MapViewModel::restAtCampfire()

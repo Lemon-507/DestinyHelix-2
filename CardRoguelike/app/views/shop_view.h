@@ -14,6 +14,7 @@ class ShopView : public QWidget
 
 public:
     explicit ShopView(ShopViewModel *viewModel = nullptr, QWidget *parent = nullptr);
+    friend class MainWindow;
 
 signals:
     void leaveClicked();

@@ -1,7 +1,9 @@
 #pragma once
 
 #include <QtCore/QObject>
+#include <QtCore/QPair>
 #include <QtCore/QString>
+#include <QtCore/QVector>
 #include <memory>
 #include <vector>
 
@@ -29,6 +31,13 @@ public:
     int maxHp() const;
     int strength() const;
     int dexterity() const;
+
+    /// QA/GM helper: set current HP directly (clamped to [0, maxHp]) without
+    /// emitting damage/heal events. Gameplay never calls this.
+    void setCurrentHp(int value);
+
+    /// QA helper: snapshot of active buffs as (powerId, value) pairs.
+    QVector<QPair<QString, int>> buffEntries() const;
 
     void setStrength(int value);
 

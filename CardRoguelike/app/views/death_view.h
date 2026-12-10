@@ -11,6 +11,7 @@ class DeathView : public QWidget
 
 public:
     explicit DeathView(QWidget *parent = nullptr);
+    friend class MainWindow;
 
 signals:
     void returnToMenuClicked();

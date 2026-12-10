@@ -41,6 +41,8 @@ public:
     int enemyIntentValue() const;
     ShrinkDamagePower *shrinkPower() const;
     int cardDamageBonus(const QString &cardId) const;
+    int turnNumber() const;
+    int shrinkCount() const;
     QVector<Enemy *> enemies() const;
     void adoptEncounter(std::vector<std::unique_ptr<Enemy>> enemies);
     void releaseEncounter();

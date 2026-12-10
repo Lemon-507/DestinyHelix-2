@@ -25,4 +25,5 @@ SOURCES += \
     unit/test_relics.cpp \
     integration/test_full_run.cpp \
     unit/test_enemies.cpp \
-    unit/test_card_text.cpp
+    unit/test_card_text.cpp \
+    qa/qa_relic_integration.cpp

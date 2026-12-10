@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuite errors="0" failures="0" tests="14" name="TestCardText">
+  <properties>
+    <property value="5.14.2" name="QTestVersion"/>
+    <property value="5.14.2" name="QtVersion"/>
+    <property value="Qt 5.14.2 (x86_64&#x002D;little_endian&#x002D;llp64 shared (dynamic) release build; by GCC 7.3.0)" name="QtBuild"/>
+  </properties>
+  <testcase result="pass" name="initTestCase"/>
+  <testcase result="pass" name="test_inflame_gain_strength"/>
+  <testcase result="pass" name="test_inflame_upgraded"/>
+  <testcase result="pass" name="test_pommel_strike_damage_and_draw"/>
+  <testcase result="pass" name="test_pommel_strike_upgraded"/>
+  <testcase result="pass" name="test_bash_applies_vulnerable"/>
+  <testcase result="pass" name="test_thunderclap_all_enemies"/>
+  <testcase result="pass" name="test_body_slam"/>
+  <testcase result="pass" name="test_seeing_red_energy_and_exhaust"/>
+  <testcase result="pass" name="test_burn_end_of_turn"/>
+  <testcase result="pass" name="test_dazed_ethereal"/>
+  <testcase result="pass" name="test_wound_unplayable_only"/>
+  <testcase result="pass" name="test_power_through_adds_wounds"/>
+  <testcase result="pass" name="cleanupTestCase"/>
+  <system-err/>
+</testsuite>
