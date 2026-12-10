@@ -375,9 +375,13 @@ bool EffectResolver::execute(const QVector<EffectDef> &effects, Actor *caster, A
                 battleFsm->exhaustNonAttackCardsGainBlock(effect.value);
             }
         } else if (effect.type == QStringLiteral("apply_power_to_all_enemies")) {
-            EffectDef aoe = effect;
-            aoe.target = QStringLiteral("all_enemies");
-            resolveApplyPower(commands, aoe, caster, target, allEnemies);
+            if (allEnemies.isEmpty()) {
+                qWarning() << "EffectResolver: apply_power_to_all_enemies skipped; enemy list is empty";
+            } else {
+                EffectDef aoe = effect;
+                aoe.target = QStringLiteral("all_enemies");
+                resolveApplyPower(commands, aoe, caster, target, allEnemies);
+            }
         } else if (effect.type == QStringLiteral("gain_strength")) {
             if (caster != nullptr) {
                 caster->setStrength(caster->strength() + effect.value);

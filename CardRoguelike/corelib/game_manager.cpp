@@ -639,6 +639,20 @@ void GameManager::startCombat()
         return;
     }
 
+    // on_battle_start runs inside startCombat. The relic context must already
+    // list these enemies; updateRelicBattleContext() bails out while the FSM
+    // is still Idle, which is the state battleStarted is emitted in.
+    if (m_relicManager != nullptr) {
+        QVector<Actor *> battleEnemies;
+        battleEnemies.reserve(enemies.size());
+        for (Enemy *enemy : enemies) {
+            if (enemy != nullptr) {
+                battleEnemies.append(enemy);
+            }
+        }
+        m_relicManager->setBattleContext(m_battleFsm.get(), battleEnemies);
+    }
+
     const int shrinkCount = m_mapManager.combatShrinkCount();
     m_battleFsm->startCombat(m_player.get(), enemies, shrinkCount);
     updateRelicBattleContext();

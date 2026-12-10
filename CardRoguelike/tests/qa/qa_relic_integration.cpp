@@ -169,8 +169,6 @@ private slots:
         qWarning("S-01 probe actual: enemiesVulnerable=%d playerVulnerable=%d",
                  allEnemiesVulnerable ? 1 : 0, playerVulnerable ? 1 : 0);
 
-        QEXPECT_FAIL("", "S-01 suspected: marble_bag applies Vulnerable to the player instead of all enemies",
-                     Continue);
         QVERIFY(requirementMet);
 
         gameManager.finishCombat(true);
