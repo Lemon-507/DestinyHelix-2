@@ -68,6 +68,7 @@ private:
     void beginPlayerTurn();
     void enemyTurn();
     void endCombat(bool playerWon);
+    void bindPlayerDeath();
     void shuffleDrawPile();
     bool drawCard();
     void drawCardsToHand();
@@ -108,4 +109,5 @@ private:
     int m_enemyIntentValue = 0;
     ShrinkDamagePower *m_shrinkPowerPtr = nullptr;
     QMetaObject::Connection m_shrinkConnection;
+    QMetaObject::Connection m_playerDiedConnection;
 };

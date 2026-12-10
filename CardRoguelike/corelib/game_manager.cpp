@@ -1,6 +1,7 @@
 #include "game_manager.h"
 
 #include <QtCore/QMetaType>
+#include <QtCore/QTimer>
 
 #include "battle/data/card_database.h"
 #include "battle/data/enemy_database.h"
@@ -645,7 +646,7 @@ void GameManager::startCombat()
 
 PlayResult GameManager::playCard(int handIndex, int enemyIndex)
 {
-    if (m_player == nullptr || m_battleFsm == nullptr) {
+    if (m_player == nullptr || m_battleFsm == nullptr || m_player->currentHp() <= 0) {
         return PlayResult::failure(QStringLiteral("No active combat"));
     }
     if (m_battleFsm->battleState() != BattleState::PlayerTurn) {
@@ -695,7 +696,8 @@ PlayResult GameManager::playCard(int handIndex, int enemyIndex)
 
 void GameManager::endPlayerTurn()
 {
-    if (m_battleFsm == nullptr || m_battleFsm->battleState() != BattleState::PlayerTurn) {
+    if (m_battleFsm == nullptr || m_player == nullptr || m_player->currentHp() <= 0
+        || m_battleFsm->battleState() != BattleState::PlayerTurn) {
         return;
     }
     m_battleFsm->playerEndTurn();
@@ -762,7 +764,12 @@ void GameManager::finishCombat(bool playerWon)
         m_relicManager->clearBattleContext();
     }
     if (!playerWon) {
-        clearCombatEncounter();
+        // combatEnded is delivered on the same stack as playCard/playerEndTurn.
+        // Releasing the encounter here would null BattleFSM::m_player before
+        // those functions return (0xC0000005). Tear down on the next tick.
+        QTimer::singleShot(0, this, [this]() {
+            clearCombatEncounter();
+        });
     }
 }
 

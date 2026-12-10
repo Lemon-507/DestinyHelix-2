@@ -20,6 +20,7 @@
 // label them "non-GUI".
 #include <QtTest>
 
+#include <QSignalSpy>
 #include <QTemporaryFile>
 
 #include "battle/data/card_database.h"
@@ -28,6 +29,7 @@
 #include "battle/entities/enemy.h"
 #include "battle/entities/player.h"
 #include "battle/logic/battlefsm.h"
+#include "battle/logic/power_factory.h"
 #include "battle/logic/relic_manager.h"
 #include "character_factory.h"
 #include "game_manager.h"
@@ -445,6 +447,80 @@ private slots:
             QCOMPARE(withRelic.at(i).first, baseline.at(i).first);
             QCOMPARE(withRelic.at(i).second, baseline.at(i).second * 75 / 100);
             QCOMPARE(hpAfterRelic.at(i), withRelic.at(i).second);
+        }
+    }
+
+    // R-X-17: player HP hits 0 during their own turn. End Turn and further plays
+    // must not crash, and combatEnded(false) is emitted exactly once.
+    void playerDeathInOwnTurn_endsCombatWithoutCrash()
+    {
+        const Card strike = CardDatabase::instance().getCard(QStringLiteral("strike"));
+        QVERIFY(!strike.id().isEmpty());
+
+        {
+            Player player;
+            player.setMaxHp(2);
+            player.healToFull();
+
+            Enemy enemy;
+            const EnemyData *data = EnemyDatabase::instance().getEnemy(QStringLiteral("cultist"));
+            QVERIFY(data != nullptr);
+            enemy.loadFromData(*data);
+            enemy.setMaxHp(30);
+            enemy.healToFull();
+
+            BattleFSM fsm;
+            QSignalSpy endedSpy(&fsm, &BattleFSM::combatEnded);
+            fsm.startCombat(&player, QVector<Enemy *>{&enemy});
+            QCOMPARE(fsm.battleState(), BattleState::PlayerTurn);
+
+            player.takeDirectDamage(2);
+            QCOMPARE(player.currentHp(), 0);
+            fsm.playerEndTurn();
+
+            QCOMPARE(fsm.battleState(), BattleState::Ended);
+            QCOMPARE(endedSpy.count(), 1);
+            QCOMPARE(endedSpy.at(0).at(0).toBool(), false);
+
+            fsm.addCardToHand(strike);
+            QVERIFY(!fsm.playCard(strike, &enemy).ok);
+            fsm.playerEndTurn();
+            QCOMPARE(endedSpy.count(), 1);
+        }
+
+        {
+            Player player;
+            player.setMaxHp(3);
+            player.healToFull();
+
+            Enemy enemy;
+            const EnemyData *data = EnemyDatabase::instance().getEnemy(QStringLiteral("cultist"));
+            QVERIFY(data != nullptr);
+            enemy.loadFromData(*data);
+            enemy.setMaxHp(40);
+            enemy.healToFull();
+            enemy.addPower(PowerFactory::createPower(QStringLiteral("sharp_hide"), 3, -1));
+            QCOMPARE(enemy.getPowerValue(QStringLiteral("sharp_hide")), 3);
+
+            BattleFSM fsm;
+            QSignalSpy endedSpy(&fsm, &BattleFSM::combatEnded);
+            fsm.startCombat(&player, QVector<Enemy *>{&enemy});
+            QCOMPARE(fsm.battleState(), BattleState::PlayerTurn);
+
+            fsm.gainEnergy(5);
+            fsm.addCardToHand(strike);
+            const PlayResult played = fsm.playCard(strike, &enemy);
+            QVERIFY(played.ok);
+            QCOMPARE(player.currentHp(), 0);
+            QCOMPARE(fsm.battleState(), BattleState::Ended);
+            QCOMPARE(endedSpy.count(), 1);
+            QCOMPARE(endedSpy.at(0).at(0).toBool(), false);
+
+            fsm.addCardToHand(strike);
+            QVERIFY(!fsm.playCard(strike, &enemy).ok);
+            fsm.playerEndTurn();
+            QCOMPARE(fsm.battleState(), BattleState::Ended);
+            QCOMPARE(endedSpy.count(), 1);
         }
     }
 };

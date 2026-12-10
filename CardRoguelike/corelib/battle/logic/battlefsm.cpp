@@ -93,6 +93,10 @@ void BattleFSM::adoptEncounter(std::vector<std::unique_ptr<Enemy>> enemies)
 
 void BattleFSM::releaseEncounter()
 {
+    if (m_playerDiedConnection) {
+        QObject::disconnect(m_playerDiedConnection);
+        m_playerDiedConnection = {};
+    }
     if (m_shrinkConnection) {
         QObject::disconnect(m_shrinkConnection);
         m_shrinkConnection = {};
@@ -121,6 +125,7 @@ void BattleFSM::startCombat(Player *player, const QVector<Enemy *> &enemies, int
 
     m_ownedEnemies.clear();
     m_player = player;
+    bindPlayerDeath();
     m_enemies = enemies;
     refreshEncounterPeers();
     m_enemy = activeEnemy();
@@ -199,12 +204,15 @@ void BattleFSM::beginPlayerTurn()
 
 void BattleFSM::playerEndTurn()
 {
-    if (m_state != BattleState::PlayerTurn || m_player == nullptr) {
+    if (m_player == nullptr || m_state != BattleState::PlayerTurn || m_player->currentHp() <= 0) {
         return;
     }
 
     processEndOfTurnHandKeywords();
-    if (m_state == BattleState::Ended) {
+    // endCombat may run synchronously from burn/death and must not be followed
+    // by any further use of m_player (release can null it on a later tick, and
+    // a re-entrant teardown must not be touched here either).
+    if (m_player == nullptr || m_state != BattleState::PlayerTurn) {
         return;
     }
 
@@ -517,7 +525,8 @@ void BattleFSM::endCombat(bool playerWon)
 
 PlayResult BattleFSM::playCard(Card card, Actor *target)
 {
-    if (m_state != BattleState::PlayerTurn || m_player == nullptr || m_enemy == nullptr) {
+    if (m_state != BattleState::PlayerTurn || m_player == nullptr || m_enemy == nullptr
+        || m_player->currentHp() <= 0) {
         return PlayResult::failure(QStringLiteral("Not the player turn"));
     }
 
@@ -548,6 +557,9 @@ PlayResult BattleFSM::playCard(Card card, Actor *target)
         ++m_attackCardsPlayed;
         EventBus::instance().triggerPlayerPlayedAttack(m_attackCardsPlayed);
         for (Enemy *livingEnemy : m_enemies) {
+            if (m_player == nullptr || m_player->currentHp() <= 0) {
+                break;
+            }
             if (livingEnemy != nullptr && livingEnemy->currentHp() > 0) {
                 livingEnemy->notifyPlayerPlayedAttack(m_player);
             }
@@ -559,14 +571,25 @@ PlayResult BattleFSM::playCard(Card card, Actor *target)
     const QVector<EffectDef> effects = prepareCardEffects(handCard);
     const Card played = m_hand.takeAt(handIndex);
 
-    Actor *effectTarget = target != nullptr ? target : m_enemy;
-    EffectResolver::instance().execute(effects, m_player, effectTarget, livingEnemyActors(), this,
-                                       playedId);
+    const bool diedBeforeEffects = m_player == nullptr || m_player->currentHp() <= 0
+                                   || m_state != BattleState::PlayerTurn;
+    if (!diedBeforeEffects) {
+        Actor *effectTarget = target != nullptr ? target : m_enemy;
+        EffectResolver::instance().execute(effects, m_player, effectTarget, livingEnemyActors(), this,
+                                           playedId);
+    }
 
     if (exhaustPlayed) {
         m_exhaustPile.append(played);
     } else {
         m_discardPile.append(played);
+    }
+
+    if (m_player == nullptr || m_player->currentHp() <= 0 || m_state != BattleState::PlayerTurn) {
+        if (m_state != BattleState::Ended) {
+            endCombat(false);
+        }
+        return PlayResult::success();
     }
 
     if (m_enemy != nullptr && m_enemy->currentHp() <= 0) {
@@ -659,10 +682,12 @@ void BattleFSM::processEndOfTurnHandKeywords()
         if (damage > 0) {
             m_player->takeDirectDamage(damage);
         }
-    }
-
-    if (m_player->currentHp() <= 0) {
-        endCombat(false);
+        if (m_player == nullptr || m_player->currentHp() <= 0) {
+            if (m_state != BattleState::Ended) {
+                endCombat(false);
+            }
+            return;
+        }
     }
 }
 
@@ -676,6 +701,27 @@ void BattleFSM::discardHand()
             m_discardPile.append(card);
         }
     }
+}
+
+void BattleFSM::bindPlayerDeath()
+{
+    if (m_playerDiedConnection) {
+        QObject::disconnect(m_playerDiedConnection);
+        m_playerDiedConnection = {};
+    }
+    if (m_player == nullptr) {
+        return;
+    }
+
+    m_playerDiedConnection = connect(m_player, &Actor::died, this, [this]() {
+        if (m_player == nullptr || m_player->currentHp() > 0) {
+            return;
+        }
+        if (m_state == BattleState::Ended || m_state == BattleState::Idle) {
+            return;
+        }
+        endCombat(false);
+    });
 }
 
 void BattleFSM::clearShrinkPower()

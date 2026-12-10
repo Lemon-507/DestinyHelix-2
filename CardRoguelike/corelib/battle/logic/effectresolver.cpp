@@ -402,13 +402,17 @@ bool EffectResolver::execute(const QVector<EffectDef> &effects, Actor *caster, A
         if (interrupted) {
             break;
         }
-        if (stopOnDeath && caster != nullptr && caster->currentHp() <= 0) {
+        // Lethal self-damage (or any caster death) stops the rest of this card.
+        if (caster != nullptr && caster->currentHp() <= 0) {
             interrupted = true;
             break;
         }
     }
 
     for (const auto &command : commands) {
+        if (caster != nullptr && caster->currentHp() <= 0) {
+            break;
+        }
         if (command) {
             command->execute();
         }
