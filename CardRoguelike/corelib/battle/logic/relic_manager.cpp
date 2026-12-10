@@ -44,7 +44,7 @@ void RelicManager::clearBattleContext()
     m_battleEnemies.clear();
 }
 
-void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM *fsm)
+void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM *fsm, bool firePickup)
 {
     if (relic.id.isEmpty() || owner == nullptr || m_registeredIds.contains(relic.id)) {
         return;
@@ -59,8 +59,12 @@ void RelicManager::registerRelic(const RelicData &relic, Actor *owner, BattleFSM
 
     switch (relic.trigger) {
     case RelicTrigger::OnPickup:
-        EventBus::instance().triggerRelicTriggered(relic.id, QStringLiteral("on_pickup"));
-        applyRelicEffects(relic, owner, owner);
+        // Load restores an already-applied pickup. Reconnect nothing else here;
+        // OnPickup has no ongoing trigger, but the relic id stays registered.
+        if (firePickup) {
+            EventBus::instance().triggerRelicTriggered(relic.id, QStringLiteral("on_pickup"));
+            applyRelicEffects(relic, owner, owner);
+        }
         break;
 
     case RelicTrigger::Passive:

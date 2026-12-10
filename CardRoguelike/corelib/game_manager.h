@@ -38,7 +38,7 @@ public:
     bool canUpgradeAtCampfire() const;
 
     void executeEventOption(const EventData &eventData, int optionIndex, int selectedDeckIndex = -1);
-    void addRelic(const QString &relicId);
+    void addRelic(const QString &relicId, bool firePickup = true);
 
     int shopDeletionCount() const;
     void incrementShopDeletionCount();
@@ -95,7 +95,7 @@ private:
     void prepareCombatEncounter(int x, int y);
     void assignRunBoss();
     void connectMapSignals();
-    void registerPlayerRelics();
+    void registerPlayerRelics(bool firePickup = true);
     void syncPlayerRelics();
     void updateRelicBattleContext();
     GameContext potionContext() const;

@@ -71,7 +71,7 @@ QString GameManager::characterId() const
     return m_characterId;
 }
 
-void GameManager::addRelic(const QString &relicId)
+void GameManager::addRelic(const QString &relicId, bool firePickup)
 {
     if (m_player == nullptr || m_relicManager == nullptr) {
         return;
@@ -88,11 +88,11 @@ void GameManager::addRelic(const QString &relicId)
     }
 
     if (!m_relicManager->isRegistered(relicId)) {
-        m_relicManager->registerRelic(relicData, m_player.get(), nullptr);
+        m_relicManager->registerRelic(relicData, m_player.get(), nullptr, firePickup);
     }
 }
 
-void GameManager::registerPlayerRelics()
+void GameManager::registerPlayerRelics(bool firePickup)
 {
     if (m_player == nullptr || m_relicManager == nullptr) {
         return;
@@ -100,7 +100,7 @@ void GameManager::registerPlayerRelics()
 
     RelicDatabase::instance().load();
     for (const QString &relicId : m_player->relicIds()) {
-        addRelic(relicId);
+        addRelic(relicId, firePickup);
     }
 }
 
@@ -468,7 +468,7 @@ void GameManager::applyGameState(const GameState &state)
     }
 
     m_relicManager->clear();
-    registerPlayerRelics();
+    registerPlayerRelics(false);
 }
 
 void GameManager::saveGame(const QString &path) const

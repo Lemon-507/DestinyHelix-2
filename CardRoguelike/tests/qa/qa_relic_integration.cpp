@@ -7,14 +7,9 @@
 // and the rulings in _dh2-qa/docs/05-S2口径确认记录.md.
 //
 // Rules:
-//  - no game logic is modified here; this is QA test infrastructure only;
-//  - probes for suspected defects (S-01/S-02/S-03/S-04/S-05) are written with the
-//    contract's expected (requirement) value and marked QEXPECT_FAIL so the
-//    suite stays green while the defect exists. When the game is fixed the
-//    assertion unexpectedly passes (XPASS), the suite turns red and the probe
-//    must be promoted to a normal assertion.
-//  - normal assertions (pen_nib counting, lizard_tail reload, insect HP) are
-//    expected to pass.
+//  - probes for S-01..S-05 and R-X-17 assert the contract's expected values.
+//    They are normal assertions (no QEXPECT_FAIL / known failures).
+//  - pen_nib counting, lizard_tail reload, and insect HP stay normal assertions.
 //
 // These are L1 code-level tests: they are NOT GUI evidence. Report tooling must
 // label them "non-GUI".
@@ -377,9 +372,45 @@ private slots:
 
         const int goldAfterLoad = loaded.player()->gold();
         qWarning("S-05 probe actual: gold after reload=%d (expected 399, saved 399)", goldAfterLoad);
-        QEXPECT_FAIL("", "S-05 suspected: loadGame re-registers relics and replays old_coin on_pickup (+300 gold)",
-                     Continue);
         QCOMPARE(goldAfterLoad, 399);
+    }
+
+    // Loading must rebuild non-pickup triggers: vajra still grants strength and
+    // burning_blood still heals when the loaded fight ends.
+    void reloadedRelics_stillTriggerAfterLoad()
+    {
+        GameManager gameManager;
+        gameManager.startNewGame(QStringLiteral("ironclad"), 77);
+        gameManager.addRelic(QStringLiteral("vajra"));
+        Player *player = gameManager.player();
+        QVERIFY(player != nullptr);
+        player->takeDirectDamage(20);
+        const int savedHp = player->currentHp();
+        QCOMPARE(player->gold(), 99);
+
+        QTemporaryFile tempFile;
+        QVERIFY(tempFile.open());
+        tempFile.close();
+        gameManager.saveGame(tempFile.fileName());
+
+        GameManager loaded;
+        loaded.startNewGame(QStringLiteral("ironclad"), 0);
+        QVERIFY(loaded.loadGame(tempFile.fileName()));
+        QCOMPARE(loaded.player()->gold(), 99);
+        QCOMPARE(loaded.player()->currentHp(), savedHp);
+        QVERIFY(loaded.relicManager()->isRegistered(QStringLiteral("burning_blood")));
+        QVERIFY(loaded.relicManager()->isRegistered(QStringLiteral("vajra")));
+
+        CombatEntry entry;
+        QVERIFY(findCombatNode(loaded, false, &entry));
+        QVERIFY(enterCombatNode(loaded, entry));
+        loaded.startCombat();
+        QCOMPARE(loaded.player()->strength(), 1);
+
+        const int hpBeforeEnd = loaded.player()->currentHp();
+        loaded.finishCombat(true);
+        QCOMPARE(loaded.player()->currentHp(), qMin(loaded.player()->maxHp(), hpBeforeEnd + 6));
+        QCOMPARE(loaded.player()->strength(), 0);
     }
 
     // R-LT-06 / R-SAVE-02: normal assertions, expected to PASS.

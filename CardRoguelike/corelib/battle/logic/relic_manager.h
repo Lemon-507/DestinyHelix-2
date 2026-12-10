@@ -19,7 +19,8 @@ public:
 
     void clear();
     void unregisterAll();
-    void registerRelic(const RelicData &relic, Actor *owner, BattleFSM *fsm = nullptr);
+    void registerRelic(const RelicData &relic, Actor *owner, BattleFSM *fsm = nullptr,
+                       bool firePickup = true);
     bool isRegistered(const QString &relicId) const;
     QStringList registeredRelicIds() const;
     int penNibAttackCount() const;
