@@ -115,6 +115,8 @@ void BattleFSM::releaseEncounter()
     m_state = BattleState::Idle;
     m_enemyIntent.clear();
     m_enemyIntentValue = 0;
+    m_openingDrawBonus = 0;
+    m_openingDrawPending = false;
 }
 
 void BattleFSM::startCombat(Player *player, const QVector<Enemy *> &enemies, int shrinkCount)
@@ -134,6 +136,8 @@ void BattleFSM::startCombat(Player *player, const QVector<Enemy *> &enemies, int
     }
     m_turnNumber = 0;
     m_attackCardsPlayed = 0;
+    m_openingDrawBonus = 0;
+    m_openingDrawPending = true;
 
     if (m_shrinkConnection) {
         QObject::disconnect(m_shrinkConnection);
@@ -184,6 +188,9 @@ void BattleFSM::beginPlayerTurn()
         endCombat(false);
         return;
     }
+
+    // Battle-start draw_cards (prepared_backpack) only accumulate before this point.
+    m_openingDrawPending = false;
 
     ++m_turnNumber;
     m_state = BattleState::PlayerTurnStart;
@@ -448,6 +455,17 @@ void BattleFSM::concludeCombat(bool playerWon)
 
 void BattleFSM::drawExtraCards(int count)
 {
+    if (count <= 0) {
+        return;
+    }
+
+    // Opening hand is "draw 5, then extra". Draw requests that arrive before the
+    // first beginPlayerTurn (on_battle_start) are applied as that extra.
+    if (m_openingDrawPending) {
+        m_openingDrawBonus += count;
+        return;
+    }
+
     for (int i = 0; i < count; ++i) {
         if (!drawCard()) {
             break;
@@ -661,7 +679,10 @@ bool BattleFSM::drawCard()
 
 void BattleFSM::drawCardsToHand()
 {
-    while (m_hand.size() < 5) {
+    const int targetHand = 5 + m_openingDrawBonus;
+    m_openingDrawBonus = 0;
+    m_openingDrawPending = false;
+    while (m_hand.size() < targetHand) {
         if (!drawCard()) {
             break;
         }

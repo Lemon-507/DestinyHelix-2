@@ -193,8 +193,6 @@ private slots:
         const int drawPile = fsm->drawPileCount();
         qWarning("S-02 probe actual: hand=%d drawPile=%d (expected 7/3)", handSize, drawPile);
 
-        QEXPECT_FAIL("", "S-02 suspected: prepared_backpack draw 2 additional cards has no effect (hand stays 5)",
-                     Continue);
         QVERIFY(handSize == 7 && drawPile == 3);
 
         gameManager.finishCombat(true);

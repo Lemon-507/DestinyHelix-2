@@ -103,6 +103,8 @@ private:
     QHash<QString, int> m_cardDamageBonus;
     int m_turnNumber = 0;
     int m_attackCardsPlayed = 0;
+    int m_openingDrawBonus = 0;
+    bool m_openingDrawPending = false;
     int m_shrinkCount = 0;
     bool m_shrinkActive = false;
     QString m_enemyIntent;
