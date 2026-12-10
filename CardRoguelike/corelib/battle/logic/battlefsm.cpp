@@ -594,12 +594,16 @@ PlayResult BattleFSM::playCard(Card card, Actor *target)
     const QVector<EffectDef> effects = prepareCardEffects(handCard);
     const Card played = m_hand.takeAt(handIndex);
 
+    // One flag for every damage instance of this card (Twin Strike, AoE), not
+    // just the first DamageCommand. Consumed even if the card then ends combat.
+    const bool penNibDoubleThisPlay = m_player != nullptr && m_player->consumePenNibDoubleDamage();
+
     const bool diedBeforeEffects = m_player == nullptr || m_player->currentHp() <= 0
                                    || m_state != BattleState::PlayerTurn;
     if (!diedBeforeEffects) {
         Actor *effectTarget = target != nullptr ? target : m_enemy;
         EffectResolver::instance().execute(effects, m_player, effectTarget, livingEnemyActors(), this,
-                                           playedId);
+                                           playedId, nullptr, -1, false, penNibDoubleThisPlay);
     }
 
     if (exhaustPlayed) {

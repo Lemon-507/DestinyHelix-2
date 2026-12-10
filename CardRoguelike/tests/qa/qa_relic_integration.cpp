@@ -351,8 +351,6 @@ private slots:
         qWarning("S-04 probe actual: 10th Attack (twin_strike 5+5) total damage=%d (expected 20)",
                  tenthAttackDamage);
 
-        QEXPECT_FAIL("", "S-04 suspected: pen_nib doubles only the first damage instance of a multi-hit card",
-                     Continue);
         QCOMPARE(tenthAttackDamage, 20);
 
         gameManager.finishCombat(true);

@@ -20,13 +20,14 @@ public:
 class DamageCommand : public ICommand
 {
 public:
-    DamageCommand(Actor *source, Actor *target, int baseDamage);
+    DamageCommand(Actor *source, Actor *target, int baseDamage, bool doubleBaseDamage = false);
     void execute() override;
 
 private:
     Actor *m_source;
     Actor *m_target;
     int m_baseDamage;
+    bool m_doubleBaseDamage = false;
 };
 
 class GainBlockCommand : public ICommand
@@ -70,7 +71,8 @@ public:
     bool execute(const QVector<EffectDef> &effects, Actor *caster, Actor *target,
                  const QVector<Actor *> &allEnemies = {}, BattleFSM *battleFsm = nullptr,
                  const QString &sourceCardId = QString(), class MapManager *mapManager = nullptr,
-                 int selectedDeckIndex = -1, bool stopOnDeath = false);
+                 int selectedDeckIndex = -1, bool stopOnDeath = false,
+                 bool doublePlayerDamage = false);
 
 private:
     EffectResolver() = default;

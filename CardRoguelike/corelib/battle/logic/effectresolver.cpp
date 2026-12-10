@@ -14,10 +14,11 @@
 #include "potions/potion_database.h"
 #include "utils/rng.h"
 
-DamageCommand::DamageCommand(Actor *source, Actor *target, int baseDamage)
+DamageCommand::DamageCommand(Actor *source, Actor *target, int baseDamage, bool doubleBaseDamage)
     : m_source(source)
     , m_target(target)
     , m_baseDamage(baseDamage)
+    , m_doubleBaseDamage(doubleBaseDamage)
 {
 }
 
@@ -28,10 +29,8 @@ void DamageCommand::execute()
     }
 
     int baseDamage = m_baseDamage;
-    if (auto *player = qobject_cast<Player *>(m_source)) {
-        if (player->consumePenNibDoubleDamage()) {
-            baseDamage *= 2;
-        }
+    if (m_doubleBaseDamage && qobject_cast<Player *>(m_source) != nullptr) {
+        baseDamage *= 2;
     }
 
     const int finalDamage = m_source->calculateOutgoingDamage(baseDamage);
@@ -86,16 +85,19 @@ void ApplyPowerCommand::execute()
 namespace {
 
 void queueDamage(std::vector<std::unique_ptr<ICommand>> &commands, Actor *caster, Actor *target,
-                 int amount, const QVector<Actor *> &allEnemies, const QString &effectTarget)
+                 int amount, const QVector<Actor *> &allEnemies, const QString &effectTarget,
+                 bool doublePlayerDamage)
 {
     if (effectTarget == QStringLiteral("all_enemies")) {
         for (Actor *enemy : allEnemies) {
             if (enemy != nullptr) {
-                commands.push_back(std::make_unique<DamageCommand>(caster, enemy, amount));
+                commands.push_back(
+                    std::make_unique<DamageCommand>(caster, enemy, amount, doublePlayerDamage));
             }
         }
         if (allEnemies.isEmpty() && target != nullptr) {
-            commands.push_back(std::make_unique<DamageCommand>(caster, target, amount));
+            commands.push_back(
+                std::make_unique<DamageCommand>(caster, target, amount, doublePlayerDamage));
         }
         return;
     }
@@ -108,7 +110,8 @@ void queueDamage(std::vector<std::unique_ptr<ICommand>> &commands, Actor *caster
     }
 
     if (damageTarget != nullptr) {
-        commands.push_back(std::make_unique<DamageCommand>(caster, damageTarget, amount));
+        commands.push_back(
+            std::make_unique<DamageCommand>(caster, damageTarget, amount, doublePlayerDamage));
     }
 }
 
@@ -190,7 +193,7 @@ EffectResolver &EffectResolver::instance()
 bool EffectResolver::execute(const QVector<EffectDef> &effects, Actor *caster, Actor *target,
                              const QVector<Actor *> &allEnemies, BattleFSM *battleFsm,
                              const QString &sourceCardId, MapManager *mapManager,
-                             int selectedDeckIndex, bool stopOnDeath)
+                             int selectedDeckIndex, bool stopOnDeath, bool doublePlayerDamage)
 {
     std::vector<std::unique_ptr<ICommand>> commands;
     bool interrupted = false;
@@ -201,11 +204,13 @@ bool EffectResolver::execute(const QVector<EffectDef> &effects, Actor *caster, A
             if (battleFsm != nullptr && !sourceCardId.isEmpty()) {
                 amount += battleFsm->cardDamageBonus(sourceCardId);
             }
-            queueDamage(commands, caster, target, amount, allEnemies, effect.target);
+            queueDamage(commands, caster, target, amount, allEnemies, effect.target,
+                        doublePlayerDamage);
         } else if (effect.type == QStringLiteral("deal_damage_per_block")) {
             const int amount = caster != nullptr ? caster->currentBlock() : 0;
             queueDamage(commands, caster, target, amount, allEnemies,
-                        effect.target.isEmpty() ? QStringLiteral("selected_enemy") : effect.target);
+                        effect.target.isEmpty() ? QStringLiteral("selected_enemy") : effect.target,
+                        doublePlayerDamage);
         } else if (effect.type == QStringLiteral("gain_block")) {
             Actor *blockTarget = caster;
             if (effect.target != QStringLiteral("self") && !effect.target.isEmpty()
